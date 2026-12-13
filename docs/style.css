@@ -1049,3 +1049,31 @@ canvas {
   inset: 0;
   pointer-events: none;
 }
+.version {
+  font-size: 14px;
+  color: #516887;
+  border-top: 1px solid #d7e2ef;
+  padding-top: 14px;
+}
+.version .plain {
+  margin: 0;
+}
+#install-update {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff80;
+  background: #104fb3;
+  color: white;
+  padding: 10px 18px;
+  border-radius: 24px;
+  font-size: 14px;
+  white-space: nowrap;
+  z-index: 5;
+  box-shadow: 0 3px 10px #15294336;
+}
+#install-update[hidden],
+body:has(.match) #install-update {
+  display: none;
+}

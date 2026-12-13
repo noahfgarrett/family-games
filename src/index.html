@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f2f5f8" />
+    <meta
+      name="description"
+      content="Play Tabletop Tanks solo or with up to seven friends. Team up against the computer or play a free-for-all."
+    />
+    <title>Family Games</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./art/icon180.png" />
+    <link rel="icon" href="./art/icon192.png" />
+    <link
+      rel="preload"
+      as="image"
+      href="./art/table.webp"
+      media="(orientation: landscape)"
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="./art/portrait.webp"
+      media="(orientation: portrait)"
+    />
+    <link rel="stylesheet" href="./style.css?v=BUILD_ID" />
+    <script type="module" src="./app.js?v=BUILD_ID"></script>
+  </head>
+  <body>
+    <div id="scenery"></div>
+    <header id="tools"></header>
+    <button id="install-update" hidden>Update available · Reload</button>
+    <main id="screen"></main>
+    <dialog id="dialog"></dialog>
+    <div role="status" id="toast"></div>
+    <noscript>Enable JavaScript to play Family Games.</noscript>
+  </body>
+</html>

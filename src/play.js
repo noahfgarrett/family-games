@@ -12,7 +12,8 @@ import { tone } from "./audio.js";
 export function play(screen, room, finish) {
   const s = createMatch(room.players, room.options);
   const me = s.tanks.find((t) => t.id === room.me);
-  const touch = matchMedia("(any-pointer:coarse)").matches;
+  const touch =
+    navigator.maxTouchPoints > 0 || matchMedia("(any-pointer:coarse)").matches;
   screen.classList.toggle("touch", touch);
   const trigger =
     '<button type="button" id="fire" aria-label="Fire"><span>Fire</span></button>';

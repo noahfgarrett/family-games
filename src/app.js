@@ -1,3 +1,4 @@
+import { setupUpdates, checkUpdate, release } from "./updates.js";
 import { icon } from "./icons.js";
 import { Room, characters, names, valid, cleanName } from "./room.js";
 import { maps, arenaSize } from "./game.js";
@@ -171,7 +172,10 @@ function help() {
  <h3>Tabletop Tanks</h3><p>In co-op, take out all CPU tanks together. In free-for-all, be the last tank left. Each tank can take 3 hits. Shots bounce twice and can’t hurt you or your teammates. A timeout is a draw.</p>
  <h3>Controls</h3><p>Move with WASD or the arrow keys. Aim with the mouse and hold to fire, or use Space to shoot straight ahead.</p>
  <p>On touchscreens, drag the left stick to drive. Drag the right stick to aim. Your turret stays pointed when you let go. Tap Fire for one shot or hold it to fire once per second.</p>
- <h3>Install Family Games</h3><p>Choose Install app or Add to Home Screen in your browser menu. On iPhone, open Safari’s Share menu first.</p></div>` +
+ <h3>Install Family Games</h3><p>Choose Install app or Add to Home Screen in your browser menu. On iPhone, open Safari’s Share menu first.</p></div>
+ <div class="version">Family Games · Build ${release.slice(0, 6)}<br>
+ <span id="update-status" role="status"></span>
+ ${btn("check-update", "Check for updates", "plain")}</div>` +
       btn("close", "Got it!", "gold"),
   );
 }
@@ -289,6 +293,22 @@ function back() {
   room.sync();
 }
 const actions = {
+  async "check-update"() {
+    const status = $("#update-status");
+    const button = dlg.querySelector('[data-act="check-update"]');
+    status.textContent = "Checking…";
+    button.disabled = true;
+    status.textContent = await checkUpdate();
+    button.disabled = false;
+    if (!$("#install-update").hidden) {
+      button.textContent = "Reload to update";
+      button.dataset.act = "reload";
+    }
+  },
+  reload() {
+    dlg.close();
+    $("#install-update").click();
+  },
   sound() {
     mute();
     if (!game) toolbar();
@@ -382,5 +402,10 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
 home();
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+setupUpdates(
+  () => !!game,
+  () =>
+    !room ||
+    (room.host && room.players.length === 1) ||
+    confirm("Updating will disconnect you from this room. Reload now?"),
+);

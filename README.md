@@ -14,6 +14,12 @@ Family Games is an installable browser game for one to eight people. Its first g
 
 Use **Install app** or **Add to Home Screen** in your browser. On iPhone, use Safari’s Share menu. After the service worker caches the game, solo play also works offline.
 
+## Updates
+
+Open **? → Check for updates** to see the current build and check for a new one. The app also checks on launch and when you return to it. Updates leave running matches alone. Reloading while hosting ends your room.
+
+If an older installation still says “Aim & fire”, [open the update link](https://noahfgarrett.github.io/family-games/update.html) while online. It refreshes that window and keeps your saved player in the same browser. Home Screen apps can have separate storage. If needed, open the installed app online, wait a few seconds, then close and reopen it.
+
 ## The arena
 
 All three arenas grow from 21 × 13 tiles for one player to 31 × 20 for eight. Each additional human adds a row and one or two columns. CPU tanks do not affect the dimensions. The lobby shows the current size, which stays fixed during each match.
@@ -39,6 +45,8 @@ npm start
 
 Open http://localhost:4173/ in a browser. For live integration tests, install Chrome and run `npm run test:browser` in another terminal with the server running. These tests use PeerJS Cloud. Set `APP_URL` to a deployed URL ending in a slash to test that deployment.
 
-Edit the JavaScript in `src/` and the styles, HTML and web manifest in `docs/`. Run the build after changes to update the bundle and service worker cache version. Commit the resulting files in `docs/` before pushing to main. All resources are relative to the Pages project path.
+Run `node tests/update.mjs` in a full Git checkout to upgrade from the original cached release and verify the next update and offline play. Set `WEBKIT=1` to test with Playwright WebKit.
+
+Edit the JavaScript and HTML template in `src/` and the styles and web manifest in `docs/`. Run the build after changes to update the bundle and service worker cache version. Commit the resulting files in `docs/` before pushing to main. All resources are relative to the Pages project path.
 
 See [artwork notes](ARTWORK.md) for asset origins and [notices](docs/notices.txt) for library licenses.
