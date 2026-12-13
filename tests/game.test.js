@@ -124,3 +124,22 @@ test("The larger arenas have space for every tank and connected lanes", () => {
     assert.equal(queue.length, map.rows.join("").split(".").length - 1);
   }
 });
+test("Players can fire every 60 ticks and guests see the reload", () => {
+  const o = { map: 0, bots: 0, coop: false };
+  const s = createMatch(users.slice(0, 2), o),
+    guest = createMatch(users.slice(0, 2), o);
+  s.time = 1;
+  const hold = { 0: { fire: true, angle: Math.PI / 2 } };
+  run(s, hold, 1);
+  assert.equal(s.next, 1);
+  run(s, hold, 30);
+  applyFrame(guest, snapshot(s));
+  assert.equal(guest.tanks[0].cool, 0.5);
+  run(s, hold, 29);
+  assert.equal(s.next, 1);
+  run(s, hold, 1);
+  assert.equal(s.next, 2);
+  run(s, {}, 120);
+  assert.equal(s.next, 2);
+  assert.equal(s.tanks[0].cool, 0);
+});

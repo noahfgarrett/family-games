@@ -55,6 +55,15 @@ try {
       .evaluateAll((list) => list.map((el) => el.style.transform)),
     ["", ""],
   );
+  const fire = page.locator("#fire");
+  assert.equal(
+    await fire.evaluate((el) => el.classList.contains("reloading")),
+    false,
+  );
+  await fire.tap();
+  await page.waitForSelector("#fire.reloading", { timeout: 1000 });
+  await page.waitForSelector("#fire:not(.reloading)", { timeout: 2000 });
+  console.log("Aiming alone did not fire. Tap fired and reloaded.");
   console.log(
     "Both touch sticks moved simultaneously on different axes and released.",
   );

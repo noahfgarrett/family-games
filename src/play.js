@@ -1,5 +1,11 @@
 import { icon } from "./icons.js";
-import { createMatch, step, snapshot, applyFrame } from "./game.js";
+import {
+  RELOAD_SECONDS,
+  createMatch,
+  step,
+  snapshot,
+  applyFrame,
+} from "./game.js";
 import { renderer } from "./render.js";
 import { tone } from "./audio.js";
 
@@ -8,15 +14,18 @@ export function play(screen, room, finish) {
   const me = s.tanks.find((t) => t.id === room.me);
   const touch = matchMedia("(any-pointer:coarse)").matches;
   screen.classList.toggle("touch", touch);
-  screen.innerHTML = `<div class="hud"><div class="readout"><img class="avatar" alt="" src="./art/${me.avatar}.webp"><b id="health"></b></div>
+  const trigger =
+    '<button type="button" id="fire" aria-label="Fire"><span>Fire</span></button>';
+  screen.innerHTML = `<div class="hud"><div class="readout"><img class="avatar" alt="" src="./art/${me.avatar}.webp"><b id="health"></b>${touch ? "" : trigger}</div>
  <strong id="time"></strong><div class="readout"><span id="alive"></span><button aria-label="Game menu" data-act="menu">${icon("menu")}</button></div></div>
  <div class="board"><canvas aria-label="Tabletop Tanks arena"></canvas><canvas class="overlay" aria-hidden="true"></canvas><strong id="countdown"></strong></div>
- ${touch ? '<div class="controls"><div id="drive"><i></i><b>Move</b></div><div id="aim"><i></i><b>Aim & fire</b></div></div>' : '<div class="hints"><b>WASD</b> Move <b>Mouse</b> Aim & fire <b>Space</b> Fire ahead</div>'}`;
+ ${touch ? `<div class="controls"><div id="drive"><i></i><b>Move</b></div>${trigger}<div id="aim"><i></i><b>Aim</b></div></div>` : '<div class="hints"><b>WASD</b> Move <b>Mouse</b> Aim & fire <b>Space</b> Fire ahead</div>'}`;
   const canvas = screen.querySelector(".board");
   const draw = renderer(canvas.firstElementChild, s, me, room.host);
   const health = document.querySelector("#health"),
     time = document.querySelector("#time"),
     alive = document.querySelector("#alive"),
+    fire = document.getElementById("fire"),
     countdown = document.querySelector("#countdown");
   const keys = new Set(),
     controller = new AbortController();
@@ -26,12 +35,14 @@ export function play(screen, room, finish) {
   let joystick = { x: 0, y: 0 },
     target = null,
     shoot = false,
+    triggerPointer = null,
     mouse = null,
     tap = 0;
   function reset() {
     joystick = { x: 0, y: 0 };
     target = null;
     shoot = false;
+    triggerPointer = null;
     keys.clear();
     tap = 0;
   }
@@ -66,6 +77,20 @@ export function play(screen, room, finish) {
   });
   on(canvas, "lostpointercapture", () => (shoot = false));
   on(canvas, "contextmenu", (e) => e.preventDefault());
+  on(fire, "pointerdown", (e) => {
+    if (triggerPointer !== null || e.button !== 0) return;
+    triggerPointer = e.pointerId;
+    fire.setPointerCapture(e.pointerId);
+    tap = performance.now() + 100;
+  });
+  on(fire, "lostpointercapture", (e) => {
+    if (e.pointerId === triggerPointer) triggerPointer = null;
+  });
+  on(fire, "click", (e) => {
+    e.stopPropagation();
+    if (e.detail === 0) tap = performance.now() + 100;
+  });
+  on(fire, "contextmenu", (e) => e.preventDefault());
   if (touch)
     for (const id of ["drive", "aim"]) {
       const el = document.getElementById(id),
@@ -85,15 +110,9 @@ export function play(screen, room, finish) {
           joystick = { x: x * k, y: y * k };
           return;
         }
-        mouse = null;
-        shoot = len > range * 0.82;
-        if (len > 4) target = Math.atan2(y / 0.844, x);
-        else {
-          const d = (t) => Math.hypot(t.x - me.x, t.y - me.y);
-          const nearest = s.tanks
-            .filter((t) => t.hp && t.team !== me.team)
-            .sort((a, b) => d(a) - d(b))[0];
-          if (nearest) target = Math.atan2(nearest.y - me.y, nearest.x - me.x);
+        if (len > 4) {
+          mouse = null;
+          target = Math.atan2(y / 0.844, x);
         }
       }
       on(el, "pointerdown", (e) => {
@@ -104,15 +123,10 @@ export function play(screen, room, finish) {
         }
       });
       on(el, "pointermove", drag);
-      on(el, "pointerup", (e) => {
-        if (pointer === e.pointerId && id === "aim" && !shoot)
-          tap = performance.now() + 120;
-      });
       on(el, "lostpointercapture", () => {
         pointer = null;
         stick.style.transform = "";
         if (id === "drive") joystick = { x: 0, y: 0 };
-        else shoot = false;
       });
     }
   function input(now) {
@@ -129,7 +143,12 @@ export function play(screen, room, finish) {
       : mouse
         ? Math.atan2(mouse.y - me.y, mouse.x - me.x)
         : target;
-    return { x, y, angle, fire: space || shoot || now < tap };
+    return {
+      x,
+      y,
+      angle,
+      fire: space || shoot || triggerPointer !== null || now < tap,
+    };
   }
   let last = performance.now(),
     acc = 0,
@@ -173,6 +192,12 @@ export function play(screen, room, finish) {
         if (el.textContent !== value) el.textContent = value;
       };
       put(countdown, s.time < 0 ? String(num) : s.time < 0.55 ? "GO!" : "");
+      fire.disabled = !me.hp || s.winner !== null;
+      fire.classList.toggle("reloading", me.cool > 0);
+      fire.style.setProperty(
+        "--ready",
+        100 * (1 - me.cool / RELOAD_SECONDS) + "%",
+      );
       put(health, me.hp ? "♥".repeat(me.hp) : "Spectating");
       put(
         time,

@@ -53,11 +53,16 @@ try {
   await host.click("[data-act=start]");
   await guest.waitForSelector("canvas");
   const pad = await guest.locator("#aim").boundingBox();
+  const fire = await guest.locator("#fire").boundingBox();
   const cdp = await guest.context().newCDPSession(guest);
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: [{ x: pad.x + 6, y: pad.y + pad.height / 2 }],
+    touchPoints: [
+      { id: 1, x: pad.x + 6, y: pad.y + pad.height / 2 },
+      { id: 2, x: fire.x + fire.width / 2, y: fire.y + fire.height / 2 },
+    ],
   });
+  await guest.waitForSelector("#fire.reloading", { timeout: 10000 });
   await host.getByText("Test B wins!").waitFor({ timeout: 15000 });
   await cdp.send("Input.dispatchTouchEvent", {
     type: "touchEnd",

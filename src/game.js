@@ -1,3 +1,4 @@
+export const RELOAD_SECONDS = 1;
 export const COLS = 21,
   ROWS = 13,
   S = 64,
@@ -220,9 +221,9 @@ export function step(s, inputs, dt) {
       )
         t[key] = old;
     }
-    t.cool -= dt;
+    t.cool = Math.max(0, t.cool - dt);
     if (cmd.fire && t.cool <= 0) {
-      t.cool = t.cpu ? 1.1 + Math.random() * 0.65 : 0.39;
+      t.cool = t.cpu ? 1.6 + Math.random() * 0.65 : RELOAD_SECONDS;
       const v = t.cpu ? 285 : 430;
       s.shots.push({
         id: s.next++,
@@ -271,6 +272,7 @@ export function snapshot(s) {
       r(t.body),
       t.hp,
       t.kills,
+      r(t.cool),
     ]),
     shots: s.shots.map((b) => [b.id, r(b.x), r(b.y), b.color]),
     events: s.events.splice(0),
@@ -281,7 +283,7 @@ export function applyFrame(s, f) {
   s.time = f.time;
   s.winner = f.winner;
   s.tanks.forEach((t, i) => {
-    [t.x, t.y, t.angle, t.body, t.hp, t.kills] = f.tanks[i];
+    [t.x, t.y, t.angle, t.body, t.hp, t.kills, t.cool = 0] = f.tanks[i];
   });
   s.shots = f.shots.map(([id, x, y, color]) => ({ id, x, y, color }));
 }
