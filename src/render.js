@@ -1,4 +1,4 @@
-import { advanceShell } from "./game.js";
+import { S, advanceShell } from "./game.js";
 import { tone } from "./audio.js";
 import { scene3D, colors, VWidth, VHeight, arenaView, tilt } from "./scene.js";
 
