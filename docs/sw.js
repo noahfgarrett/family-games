@@ -1,4 +1,4 @@
-const cacheName="family-games-bc5729c554e8", assets=["app.js","art/0.webp","art/1.webp","art/2.webp","art/3.webp","art/4.webp","art/5.webp","art/6.webp","art/7.webp","art/8.webp","art/icon180.png","art/icon192.png","art/icon512.png","art/inter.woff2","art/maple.webp","art/portrait.webp","art/table.webp","index.html","manifest.webmanifest","style.css"]
+const cacheName="family-games-5d99c5081099", assets=["app.js","art/0.webp","art/1.webp","art/2.webp","art/3.webp","art/4.webp","art/5.webp","art/6.webp","art/7.webp","art/8.webp","art/icon180.png","art/icon192.png","art/icon512.png","art/inter.woff2","art/maple.webp","art/portrait.webp","art/table.webp","index.html","manifest.webmanifest","style.css"]
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {

@@ -46,6 +46,7 @@ try {
   );
   const code = await host.innerText(".invite b");
   const link = url + "?room=" + code;
+  assert.equal(await host.innerText("#arena-size"), "21 × 13 tiles");
   console.log("host ready");
   await host.click("[data-act=edit]");
   await host.fill("#name", "Ace");
@@ -59,7 +60,10 @@ try {
   await host.waitForFunction(
     () => document.querySelectorAll(".person").length === 8,
   );
-  console.log("8 players joined");
+  await Promise.all(
+    [host, ...guests].map((p) => p.getByText("31 × 20 tiles").waitFor()),
+  );
+  console.log("8 players joined the same 31 × 20 arena");
   const [phone, wide] = guests;
   assert.equal(await phone.inputValue("#arena"), "2");
   assert.equal(await phone.innerText(".person b >> nth=1"), "Ace");
@@ -96,7 +100,8 @@ try {
   await host.waitForFunction(
     () => document.querySelectorAll(".person").length === 7,
   );
-  console.log("guest removed");
+  await host.getByText("30 × 19 tiles").waitFor();
+  console.log("guest removed, next match resized");
   await phone.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await phone.context().setOffline(true);
   await phone.reload();

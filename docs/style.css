@@ -437,6 +437,14 @@ p {
   border-top: 2px solid #e6eaee;
   font-size: 15px;
 }
+#arena-size {
+  display: block;
+  color: #516887;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
 .setting select {
   width: auto;
   font-size: 16px;

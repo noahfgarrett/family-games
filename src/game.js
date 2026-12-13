@@ -1,9 +1,12 @@
 export const RELOAD_SECONDS = 1;
-export const COLS = 21,
-  ROWS = 13,
-  S = 64,
-  W = COLS * S,
-  H = ROWS * S;
+export const S = 64;
+const COLS = 21,
+  ROWS = 13;
+export function arenaSize(players) {
+  const extra = players - 1;
+  return { cols: COLS + Math.floor(1.5 * extra), rowCount: ROWS + extra };
+}
+
 // Each segment is [row, first column, last column], inclusive.
 const arena = (name, segments) => {
   const rows = Array.from({ length: ROWS }, () => Array(COLS).fill("."));
@@ -64,24 +67,45 @@ export const maps = [
     [10, 10, 10],
   ]),
 ];
-for (const m of maps) {
-  m.blocks = [];
-  m.rows.forEach((row, y) =>
-    [...row].forEach((v, x) => {
-      if (v === "#") m.blocks.push({ x: x * S, y: y * S });
-    }),
-  );
-}
 const starts = [
   [1, 1],
   [1, 11],
-  [2, 5],
+  [2, 4],
   [2, 7],
-  [6, 1],
+  [7, 1],
   [6, 11],
-  [8, 6],
+  [7, 5],
   [0, 6],
 ];
+// Expand a template in whole tiles. Sampling cell centers preserves every
+// original corridor and keeps walls, spawns and navigation on the same grid.
+const scaleCell = (cell, from, to) => Math.floor(((cell + 0.5) * to) / from);
+export function makeArena(index, players) {
+  const { cols, rowCount } = arenaSize(players);
+  const template = maps[index].rows;
+  const blocks = [];
+  const rows = Array.from({ length: rowCount }, (_, y) => {
+    const row = template[scaleCell(y, rowCount, ROWS)];
+    return Array.from({ length: cols }, (_, x) => {
+      const tile = row[scaleCell(x, cols, COLS)];
+      if (tile === "#") blocks.push({ x: x * S, y: y * S });
+      return tile;
+    }).join("");
+  });
+  const spawns = starts.map(([x, y]) => [
+    scaleCell(x, COLS, cols),
+    scaleCell(y, ROWS, rowCount),
+  ]);
+  return {
+    cols,
+    rowCount,
+    width: cols * S,
+    height: rowCount * S,
+    rows,
+    blocks,
+    spawns,
+  };
+}
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function overlaps(x, y, r, blocks) {
@@ -102,17 +126,18 @@ function clear(a, b, blocks) {
 }
 // Pick the next tile on a shortest route around the wooden blocks.
 function waypoint(a, b, map) {
-  const cell = (t) => Math.floor(t.x / S) + COLS * Math.floor(t.y / S);
+  const { cols } = map;
+  const cell = (t) => Math.floor(t.x / S) + cols * Math.floor(t.y / S);
   const from = cell(a),
     to = cell(b);
   const q = [from],
     prev = new Map([[from, null]]);
   for (const c of q) {
     if (c === to) break;
-    for (const n of [c - 1, c + 1, c - COLS, c + COLS]) {
-      if (Math.abs((n % COLS) - (c % COLS)) > 1 && Math.abs(c - n) === 1)
+    for (const n of [c - 1, c + 1, c - cols, c + cols]) {
+      if (Math.abs((n % cols) - (c % cols)) > 1 && Math.abs(c - n) === 1)
         continue;
-      if (!prev.has(n) && map.rows[Math.floor(n / COLS)]?.[n % COLS] === ".") {
+      if (!prev.has(n) && map.rows[Math.floor(n / cols)]?.[n % cols] === ".") {
         q.push(n);
         prev.set(n, c);
       }
@@ -121,10 +146,11 @@ function waypoint(a, b, map) {
   if (!prev.has(to) || from === to) return b;
   let c = to;
   while (prev.get(c) !== from) c = prev.get(c);
-  return { x: ((c % COLS) + 0.5) * S, y: (Math.floor(c / COLS) + 0.5) * S };
+  return { x: ((c % cols) + 0.5) * S, y: (Math.floor(c / cols) + 0.5) * S };
 }
 export function createMatch(players, options) {
   const { coop, bots, map } = options;
+  const board = makeArena(map, players.length);
   const units = [
     ...players,
     ...Array.from({ length: bots }, (_, i) => ({
@@ -136,11 +162,11 @@ export function createMatch(players, options) {
   const tanks = units.map((u, i) => {
     const right = coop ? !!u.cpu : i % 2 === 1;
     const index = coop ? (u.cpu ? i - players.length : i) : Math.floor(i / 2);
-    const [col, row] = starts[index];
+    const [col, row] = board.spawns[index];
     const a = right ? Math.PI : 0;
     return {
       ...u,
-      x: (right ? COLS - 0.5 - col : col + 0.5) * S,
+      x: (right ? board.cols - 0.5 - col : col + 0.5) * S,
       y: (row + 0.5) * S,
       hp: 3,
       angle: a,
@@ -154,7 +180,7 @@ export function createMatch(players, options) {
   return {
     tanks,
     shots: [],
-    map,
+    arena: board,
     coop,
     time: -3,
     next: 0,
@@ -194,7 +220,7 @@ export function step(s, inputs, dt) {
   if (s.winner !== null) return;
   s.time += dt;
   if (s.time < 0) return;
-  const map = maps[s.map],
+  const map = s.arena,
     blocks = map.blocks;
   for (const t of s.tanks) {
     if (!t.hp) continue;
@@ -213,7 +239,7 @@ export function step(s, inputs, dt) {
       t[key] = clamp(
         old + (key === "x" ? x : y) * speed,
         21,
-        (key === "x" ? W : H) - 21,
+        (key === "x" ? map.width : map.height) - 21,
       );
       if (
         overlaps(t.x, t.y, 21, blocks) ||
@@ -240,7 +266,7 @@ export function step(s, inputs, dt) {
   }
   s.shots = s.shots.filter((b) => {
     const owner = s.tanks.find((t) => t.id === b.owner);
-    if (advanceShell(b, blocks, dt)) {
+    if (advanceShell(b, map, dt)) {
       s.events.push(["ping", b.x, b.y]);
       if (b.bounce < 0) return false;
     }
@@ -289,7 +315,7 @@ export function applyFrame(s, f) {
 }
 
 // Handle a corner as one impact even when both axes reflect in the same tick.
-export function advanceShell(b, blocks, dt) {
+export function advanceShell(b, map, dt) {
   let hit = false;
   for (const key of ["x", "y"]) {
     const old = b[key],
@@ -297,8 +323,8 @@ export function advanceShell(b, blocks, dt) {
     b[key] += b[v] * dt;
     if (
       b[key] < 6 ||
-      b[key] > (key === "x" ? W : H) - 6 ||
-      overlaps(b.x, b.y, 6, blocks)
+      b[key] > (key === "x" ? map.width : map.height) - 6 ||
+      overlaps(b.x, b.y, 6, map.blocks)
     ) {
       b[key] = old;
       b[v] *= -1;

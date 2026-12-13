@@ -1,15 +1,7 @@
-import { W, H, S, maps } from "./game.js";
-import { tone } from "./audio.js";
-import {
-  scene3D,
-  colors,
-  VWidth,
-  VHeight,
-  projectY,
-  unprojectY,
-  tilt,
-} from "./scene.js";
 import { advanceShell } from "./game.js";
+import { tone } from "./audio.js";
+import { scene3D, colors, VWidth, VHeight, arenaView, tilt } from "./scene.js";
+
 const wood = new Image();
 wood.src = "./art/maple.webp";
 function rect(c, x, y, w, h, r, fill, stroke, lw = 1) {
@@ -35,12 +27,13 @@ function grad(c, y, h, ...stops) {
   return g;
 }
 function backdrop(canvas, map) {
+  const { width: W, height: H } = map;
   const c = canvas.getContext("2d");
   c.setTransform(2, 0, 0, 2, 0, 0);
   rect(c, 0, 0, W, H, 0, "#facf95");
   if (wood.naturalWidth) c.drawImage(wood, 0, 0, W, H);
   rect(c, 0, 0, W, H, 0, "#fff4dd4a");
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i * 96 < H; i++) {
     rect(c, 0, 96 * i, W, 1, 0, "#8c4a1233");
     rect(c, 0, 96 * i + 1, W, 1, 0, "#ffffff65");
   }
@@ -88,7 +81,17 @@ function backdrop(canvas, map) {
     if (wood.naturalWidth) {
       c.globalAlpha = 0.46;
       c.globalCompositeOperation = "multiply";
-      c.drawImage(wood, x * 0.65, y * 0.6, 150, 130, x, y - 6, 64, 64);
+      c.drawImage(
+        wood,
+        (x / W) * (wood.naturalWidth - 150),
+        (y / H) * (wood.naturalHeight - 130),
+        150,
+        130,
+        x,
+        y - 6,
+        64,
+        64,
+      );
     }
     c.restore();
     rect(
@@ -159,6 +162,8 @@ function tank(c, t, x, y) {
   c.restore();
 }
 export function renderer(canvas, s, me, host) {
+  const { width: W, height: H } = s.arena;
+  const { toX, toY, point, scale } = arenaView(s.arena);
   const world = scene3D(canvas, s, me, wood);
   const overlay = canvas.nextElementSibling;
   let base;
@@ -168,15 +173,12 @@ export function renderer(canvas, s, me, host) {
     base = document.createElement("canvas");
     base.width = W * 2;
     base.height = H * 2;
-    backdrop(base, maps[s.map]);
+    backdrop(base, s.arena);
   }
   const c = overlay.getContext("2d");
   overlay.width = VWidth * 1.5;
   overlay.height = VHeight * 1.5;
   c.scale(1.5, 1.5);
-  const toX = (x) => x + 40;
-  const toY = (y) => projectY(y, 25);
-  const point = (u, v) => ({ x: u * VWidth - 40, y: unprojectY(v * VHeight) });
   let bits = [],
     trails = [],
     shots = new Map();
@@ -238,8 +240,8 @@ export function renderer(canvas, s, me, host) {
     if (world) world.render(positions, trails, shots);
     else {
       c.save();
-      c.translate(40, toY(0));
-      c.scale(1, Math.cos(tilt));
+      c.translate(toX(0), toY(0));
+      c.scale(1 / scale, Math.cos(tilt) / scale);
       c.drawImage(base, 0, 0, W, H);
       s.tanks.forEach((t, i) => {
         if (t.hp) tank(c, t, positions[i].x, positions[i].y);
@@ -267,7 +269,7 @@ export function renderer(canvas, s, me, host) {
       };
       let cursor = null;
       for (let i = 0; i < 56; i++) {
-        advanceShell(guide, maps[s.map].blocks, 1 / 60);
+        advanceShell(guide, s.arena, 1 / 60);
         if (guide.bounce < 2 && !cursor) cursor = { ...guide };
         if (guide.bounce < 0) break;
         if (i > 4 && i % 3 === 0) {
@@ -319,7 +321,7 @@ export function renderer(canvas, s, me, host) {
         self = t === me;
       if (t.cpu) {
         const cx = toX(p.x),
-          cy = toY(p.y) + 32;
+          cy = toY(p.y) + 32 / scale;
         rect(c, cx - 21, cy - 1, 42, 7, 3, "#48372d99");
         for (let j = 0; j < t.hp; j++)
           rect(c, cx - 19 + j * 13, cy, 12, 5, 2, "#ff563b");
@@ -328,8 +330,8 @@ export function renderer(canvas, s, me, host) {
       const name = self ? "YOU" : t.name;
       c.font = "bold 17px Inter, sans-serif";
       const width = Math.max(56, Math.min(128, c.measureText(name).width + 14));
-      const x = toX(Math.max(width / 2, Math.min(W - width / 2, p.x))),
-        y = toY(p.y) + (p.y < 60 ? 46 : -48);
+      const x = Math.max(width / 2, Math.min(VWidth - width / 2, toX(p.x))),
+        y = toY(p.y) + (p.y < 60 ? 46 : -48) / scale;
       c.textAlign = "center";
       rect(
         c,

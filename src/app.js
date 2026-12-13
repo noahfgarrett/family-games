@@ -1,6 +1,6 @@
 import { icon } from "./icons.js";
 import { Room, characters, names, valid, cleanName } from "./room.js";
-import { maps } from "./game.js";
+import { maps, arenaSize } from "./game.js";
 import { play } from "./play.js";
 import { mute, sound, tone } from "./audio.js";
 
@@ -119,6 +119,7 @@ function lobby() {
   toolbar();
   const { host, players, online, code, options: o } = room;
   screen.className = "lobby";
+  const { cols, rowCount } = arenaSize(players.length);
   const onlineText = online ? "Room code" : "Connecting…";
   const disable = host ? "" : "disabled";
   screen.innerHTML =
@@ -143,7 +144,7 @@ function lobby() {
  <h2>${icon("tank")} Tabletop Tanks</h2>
  <div class="tabs"><button data-act="coop" aria-pressed="${o.coop}" ${disable}>Co-op</button><button data-act="ffa" aria-pressed="${!o.coop}" ${disable}>Free-for-all</button></div>
  <p>${o.coop ? "Team up to defeat the CPU tanks." : "Last tank standing wins!"}</p>
- <div class="row setting"><label for="arena">Arena</label><select id="arena" ${disable}>${maps.map((m, i) => `<option value="${i}" ${o.map === i ? "selected" : ""}>${m.name}</option>`).join("")}</select></div>
+ <div class="row setting"><label for="arena">Arena <span id="arena-size">${cols} × ${rowCount} tiles</span></label><select id="arena" ${disable}>${maps.map((m, i) => `<option value="${i}" ${o.map === i ? "selected" : ""}>${m.name}</option>`).join("")}</select></div>
  <div class="row setting">CPU tanks<div class="row stepper">${host ? round("minus", "Fewer CPU tanks", "minus", "blue mini") : ""}<b>${o.bots}</b>${host ? round("plus", "More CPU tanks", "plus", "blue mini") : ""}</div></div>
  ${host ? btn("start", icon("play") + " Start game", "gold") : '<div class="waiting">Waiting for the host…</div>'}
  </section></div>`;
@@ -166,7 +167,7 @@ function lobby() {
 function help() {
   modal(
     "How to play",
-    `<div class="guide"><h3>Invite your crew</h3><p>Copy the lobby link into your group chat. Up to 8 players can join. Keep the host’s game open and on screen.</p>
+    `<div class="guide"><h3>Invite your crew</h3><p>Copy the lobby link into your group chat. Up to 8 players can join. Keep the host’s game open and on screen. Each player adds space to the arena. CPU tanks don’t affect its size.</p>
  <h3>Tabletop Tanks</h3><p>In co-op, take out all CPU tanks together. In free-for-all, be the last tank left. Each tank can take 3 hits. Shots bounce twice and can’t hurt you or your teammates. A timeout is a draw.</p>
  <h3>Controls</h3><p>Move with WASD or the arrow keys. Aim with the mouse and hold to fire, or use Space to shoot straight ahead.</p>
  <p>On touchscreens, drag the left stick to drive. Drag the right stick to aim. Your turret stays pointed when you let go. Tap Fire for one shot or hold it to fire once per second.</p>

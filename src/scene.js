@@ -1,16 +1,27 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { W, H, S, maps } from "./game.js";
+import { S } from "./game.js";
 
 // Positions in the simulation are X/Z on the tabletop, Y is height.
-export const VWidth = W + 80,
+export const VWidth = 1424,
   VHeight = 800,
   tilt = Math.PI * 0.18;
 const cos = Math.cos(tilt),
   sin = Math.sin(tilt);
-export const projectY = (z, y = 0) =>
-  VHeight / 2 + (z - H / 2) * cos - (y - 25) * sin;
-export const unprojectY = (py) => (py - VHeight / 2) / cos + H / 2;
+// Keep the drawing buffer fixed on phones. The camera covers more world
+// units as the arena grows, with the same projection for aiming and labels.
+export function arenaView({ width, height }) {
+  const scale = (width + 80) / VWidth;
+  return {
+    scale,
+    toX: (x) => (x + 40) / scale,
+    toY: (y) => VHeight / 2 + ((y - height / 2) * cos) / scale,
+    point: (u, v) => ({
+      x: u * VWidth * scale - 40,
+      y: ((v - 0.5) * VHeight * scale) / cos + height / 2,
+    }),
+  };
+}
 export const colors = [
   "#095cf8",
   "#dc2714",
@@ -32,6 +43,8 @@ export const colors = [
 ];
 
 export function scene3D(canvas, s, me, wood) {
+  const { width: W, height: H, cols, rowCount, blocks } = s.arena;
+  const { scale } = arenaView(s.arena);
   const context = canvas.getContext("webgl2", {
     antialias: true,
     alpha: false,
@@ -47,25 +60,27 @@ export function scene3D(canvas, s, me, wood) {
       1,
       5000,
     );
+  camera.zoom = 1 / scale;
+  camera.updateProjectionMatrix();
   r.setSize(VWidth, VHeight, false);
   camera.position.set(W / 2, 25 + cos * 1800, H / 2 + sin * 1800);
   camera.lookAt(W / 2, 25, H / 2);
   scene.background = new T.Color("#543923");
   scene.add(new T.HemisphereLight(0xfffcf6, 0xc5bcce, 1.68));
   const sun = new T.DirectionalLight(0xfff8e8, 2.1);
-  sun.position.set(240, 850, -75);
+  sun.position.set(W / 2 - 432 * scale, 850 * scale, H / 2 - 491 * scale);
   sun.target.position.set(W / 2, 0, H / 2);
   scene.add(sun, sun.target);
   r.shadowMap.enabled = true;
   r.shadowMap.type = T.PCFShadowMap;
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -855,
-    right: 855,
-    top: 790,
-    bottom: -790,
+    left: -855 * scale,
+    right: 855 * scale,
+    top: 790 * scale,
+    bottom: -790 * scale,
     near: 2,
-    far: 2200,
+    far: 2200 * scale,
   });
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 1.7;
@@ -143,8 +158,7 @@ export function scene3D(canvas, s, me, wood) {
     g.shadowBlur = 16;
     g.shadowOffsetX = 4;
     g.shadowOffsetY = 6;
-    for (const { x, y } of maps[s.map].blocks)
-      g.fillRect(x + 1, y + 1, S - 2, S - 2);
+    for (const { x, y } of blocks) g.fillRect(x + 1, y + 1, S - 2, S - 2);
     g.strokeStyle = "#613917";
     g.lineWidth = 8;
     g.strokeRect(-3, -3, W + 6, H + 6);
@@ -175,7 +189,7 @@ export function scene3D(canvas, s, me, wood) {
     });
     scene.add(group);
   }
-  const walls = maps[s.map].blocks;
+  const walls = blocks;
   lumber(
     63.8,
     27,
@@ -195,7 +209,7 @@ export function scene3D(canvas, s, me, wood) {
   );
   const rails = [],
     ends = [];
-  for (let i = 0; i < 22; i++)
+  for (let i = 0; i <= cols; i++)
     for (const side of [-1, 1])
       rails.push([
         i * 64,
@@ -203,7 +217,7 @@ export function scene3D(canvas, s, me, wood) {
         side < 0 ? -20 : H + 20,
         i % 2 ? "#a2775d" : "#d3a374",
       ]);
-  for (let i = 0; i < 13; i++)
+  for (let i = 0; i < rowCount; i++)
     for (const x of [-20, W + 20])
       ends.push([x, 22, 32 + i * 64, i % 2 ? "#d3a374" : "#a2775d"]);
   lumber(63.8, 44, 40, rails);

@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 const bundle = await build({
   stdin: {
     contents:
-      'import {scene3D} from "./src/scene.js";import {maps} from "./src/game.js";window.stage=scene3D;window.maps=maps;',
+      'import {scene3D} from "./src/scene.js";import {makeArena} from "./src/game.js";window.stage=scene3D;window.artBoard=makeArena(0,1);',
     resolveDir: process.cwd(),
   },
   write: false,
@@ -35,13 +35,13 @@ const files = await p.evaluate(async () => {
       }
       if (!mobile) blocks.push({ x: 299, y: 281 }, { x: 981, y: 487 });
     }
-    maps[0].blocks = blocks;
+
     const canvas = document.createElement("canvas");
     const tanks = [
       { body: -0.85, angle: -0.46, hp: 3, color: 0 },
       { body: 2.3, angle: 2.72, hp: 3, color: 1 },
     ];
-    const s = { tanks, map: 0, shots: [] };
+    const s = { tanks, arena: { ...window.artBoard, blocks }, shots: [] };
     const stage = window.stage(canvas, s, null, wood);
     const { camera, r, parts, ground, sun } = stage;
     Object.assign(camera, {

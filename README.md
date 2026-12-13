@@ -16,7 +16,9 @@ Use **Install app** or **Add to Home Screen** in your browser. On iPhone, use Sa
 
 ## The arena
 
-All three 21 × 13 arenas use an angled orthographic camera and real-time Three.js models, lighting and shadows. Devices without WebGL 2 get a simplified Canvas view of the same layout and use the same game rules.
+All three arenas grow from 21 × 13 tiles for one player to 31 × 20 for eight. Each additional human adds a row and one or two columns. CPU tanks do not affect the dimensions. The lobby shows the current size, which stays fixed during each match.
+
+The arenas use an angled orthographic camera and real-time Three.js models, lighting and shadows. Devices without WebGL 2 get a simplified Canvas view of the same layout and use the same game rules.
 
 ## Hosting and privacy
 
