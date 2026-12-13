@@ -1,0 +1,38 @@
+# Family Games
+
+[Play on GitHub Pages](https://noahfgarrett.github.io/family-games/)
+
+Family Games is an installable browser game for one to eight people. Its first game, **Tabletop Tanks**, has three original arenas, co-op against CPU opponents and free-for-all with optional CPU tanks.
+
+## Play
+
+1. Pick a tank and name. Each browser remembers its profile. Change it with the pencil beside your name.
+2. Use **Copy link** or the share button in the lobby. Guests can also enter the six-character room code. Anyone with the link or code can join while the lobby is open.
+3. The host chooses a mode, arena and CPU count. Use zero CPU tanks in free-for-all for a players-only match.
+4. Move with WASD or arrows. Aim with the pointer and hold to fire, or use Space to shoot in the direction of travel. On a touchscreen use the two sticks. Landscape gives the largest view.
+5. Each tank has three hits. Shots bounce once. Your own shots cannot damage you or your teammates. Elimination puts you in spectator mode. A round ends when one team or player remains, or in a draw after 150 seconds.
+
+Use **Install app** or **Add to Home Screen** in your browser. On iPhone, use Safari’s Share menu. After the service worker caches the game, solo play also works offline.
+
+## Hosting and privacy
+
+GitHub Pages serves static files from the main branch’s `docs/` directory. The app uses PeerJS Cloud for connection setup and WebRTC data channels between the host and guests. PeerJS may use relay servers when direct connections fail. Some networks block these connections. Keep the host tab active during matches. Closing or reloading it ends that room. Guests who disconnect can rejoin in the lobby.
+
+The host runs the simulation at 60 steps per second, checks guest input, and broadcasts snapshots. Profiles and sound preferences are kept in browser storage. The app shares chosen names and tank icons with room participants. There are no app accounts, public room listings or server-side profile records. Use nicknames and share room links with people you trust.
+
+## Develop
+
+With Node.js 22+ and Python 3 installed, run the following commands.
+
+```sh
+npm ci
+npm run build
+npm test
+npm start
+```
+
+Open http://localhost:4173/ in a browser. For live integration tests, install Chrome and run `npm run test:browser` in another terminal with the server running. These tests use PeerJS Cloud. Set `APP_URL` to a deployed URL ending in a slash to test that deployment.
+
+Edit the JavaScript in `src/` and the styles, HTML and web manifest in `docs/`. Run the build after changes to update the bundle and service worker cache version. Commit the resulting files in `docs/` before pushing to main. All resources are relative to the Pages project path.
+
+See [artwork notes](ARTWORK.md) for asset origins and [notices](docs/notices.txt) for library licenses.

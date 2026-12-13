@@ -1,0 +1,19 @@
+{
+  "name": "Family Games",
+  "short_name": "Family Games",
+  "start_url": "./",
+  "scope": "./",
+  "description": "Team up or face off in Tabletop Tanks with up to eight players.",
+  "display": "standalone",
+  "background_color": "#f2f5f8",
+  "theme_color": "#f2f5f8",
+  "icons": [
+    { "src": "art/icon192.png", "sizes": "192x192", "type": "image/png" },
+    {
+      "src": "art/icon512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

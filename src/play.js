@@ -1,0 +1,212 @@
+import { icon } from "./icons.js";
+import { W, H, createMatch, step, snapshot, applyFrame } from "./game.js";
+import { renderer } from "./render.js";
+import { tone } from "./audio.js";
+
+export function play(screen, room, finish) {
+  const s = createMatch(room.players, room.options);
+  const me = s.tanks.find((t) => t.id === room.me);
+  const touch = matchMedia("(any-pointer:coarse)").matches;
+  screen.classList.toggle("touch", touch);
+  screen.innerHTML = `<div class="hud"><div class="readout"><img class="avatar" alt="" src="./art/${me.avatar}.webp"><b id="health"></b></div>
+ <strong id="time"></strong><div class="readout"><span id="alive"></span><button aria-label="Game menu" data-act="menu">${icon("menu")}</button></div></div>
+ <div class="board"><canvas width="1920" height="1152" aria-label="Tabletop Tanks arena"></canvas><strong id="countdown"></strong></div>
+ ${touch ? '<div class="controls"><div id="drive"><i></i><b>Move</b></div><div id="aim"><i></i><b>Aim & fire</b></div></div>' : '<div class="hints"><b>WASD</b> Move <b>Mouse</b> Aim & fire <b>Space</b> Fire ahead</div>'}`;
+  const canvas = screen.querySelector("canvas");
+  const draw = renderer(canvas, s, me, room.host);
+  const health = document.querySelector("#health"),
+    time = document.querySelector("#time"),
+    alive = document.querySelector("#alive"),
+    countdown = document.querySelector("#countdown");
+  const keys = new Set(),
+    controller = new AbortController();
+  const on = (el, event, fn) =>
+    el.addEventListener(event, fn, { signal: controller.signal });
+  const blocked = () => document.querySelector("dialog").open;
+  let joystick = { x: 0, y: 0 },
+    target = null,
+    shoot = false,
+    mouse = null,
+    tap = 0;
+  function reset() {
+    joystick = { x: 0, y: 0 };
+    target = null;
+    shoot = false;
+    keys.clear();
+    tap = 0;
+  }
+  on(window, "blur", reset);
+  on(document.querySelector("[data-act=menu]"), "click", reset);
+  on(window, "keydown", (e) => {
+    if (blocked()) return;
+    if (e.key === "Escape") {
+      document.querySelector("[data-act=menu]").click();
+      return;
+    }
+    if (e.code === "Space" || e.key.startsWith("Arrow")) e.preventDefault();
+    keys.add(e.code);
+  });
+  on(window, "keyup", (e) => keys.delete(e.code));
+  function point(e) {
+    if (e.pointerType === "touch") return;
+    const rect = canvas.getBoundingClientRect();
+    mouse = {
+      x: ((e.clientX - rect.left) * W) / rect.width,
+      y: ((e.clientY - rect.top) * H) / rect.height,
+    };
+  }
+  on(canvas, "pointermove", point);
+  on(canvas, "pointerdown", (e) => {
+    if (e.pointerType !== "touch") {
+      point(e);
+      shoot = true;
+      tap = performance.now() + 100;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+  on(canvas, "lostpointercapture", () => (shoot = false));
+  on(canvas, "contextmenu", (e) => e.preventDefault());
+  if (touch)
+    for (const id of ["drive", "aim"]) {
+      const el = document.getElementById(id),
+        stick = el.querySelector("i");
+      let pointer = null;
+      function drag(e) {
+        if (e.pointerId !== pointer) return;
+        const r = el.getBoundingClientRect(),
+          x = e.clientX - r.left - r.width / 2,
+          y = e.clientY - r.top - r.height / 2;
+        const len = Math.hypot(x, y),
+          range = r.width * 0.32,
+          k = 1 / Math.max(len, range);
+        stick.style.transform =
+          "translate(" + x * k * range + "px," + y * k * range + "px)";
+        if (id === "drive") {
+          joystick = { x: x * k, y: y * k };
+          return;
+        }
+        shoot = true;
+        if (len > 8) target = Math.atan2(y, x);
+        else {
+          const d = (t) => Math.hypot(t.x - me.x, t.y - me.y);
+          const nearest = s.tanks
+            .filter((t) => t.hp && t.team !== me.team)
+            .sort((a, b) => d(a) - d(b))[0];
+          if (nearest) target = Math.atan2(nearest.y - me.y, nearest.x - me.x);
+        }
+      }
+      on(el, "pointerdown", (e) => {
+        if (pointer === null) {
+          pointer = e.pointerId;
+          el.setPointerCapture(pointer);
+          drag(e);
+          if (id === "aim") tap = performance.now() + 125;
+        }
+      });
+      on(el, "pointermove", drag);
+      on(el, "lostpointercapture", () => {
+        pointer = null;
+        stick.style.transform = "";
+        if (id === "drive") joystick = { x: 0, y: 0 };
+        else shoot = false;
+      });
+    }
+  function input(now) {
+    if (blocked() || !me.hp) return {};
+    const down = (a, b) => +(keys.has(a) || keys.has(b));
+    const x =
+      down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft") + joystick.x;
+    const y = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp") + joystick.y;
+    const space = keys.has("Space");
+    const angle = space
+      ? x || y
+        ? Math.atan2(y, x)
+        : me.body
+      : mouse
+        ? Math.atan2(mouse.y - me.y, mouse.x - me.x)
+        : shoot || now < tap
+          ? target
+          : null;
+    return { x, y, angle, fire: space || shoot || now < tap };
+  }
+  let last = performance.now(),
+    acc = 0,
+    frameID,
+    since = 0,
+    end = false,
+    beep = 4,
+    stopped = false;
+  function tick(now) {
+    if (stopped) return;
+    const dt = Math.min(0.12, (now - last) / 1000);
+    last = now;
+    since += dt;
+    if (!end) {
+      if (room.host) {
+        room.control(input(now));
+        for (const id in room.last)
+          if (now - room.last[id] > 650) delete room.inputs[id];
+        acc += dt;
+        while (acc >= 1 / 60) {
+          step(s, room.inputs, 1 / 60);
+          acc -= 1 / 60;
+        }
+        if (since >= 0.045 || s.winner !== null) {
+          const data = snapshot(s);
+          room.broadcast({ type: "frame", data });
+          draw.effects(data.events);
+          since = 0;
+        }
+      } else if (since >= 0.03) {
+        room.control(input(now));
+        since = 0;
+      }
+      const remain = Math.ceil(150 - Math.max(0, s.time)),
+        num = Math.ceil(-s.time);
+      if (num !== beep && num >= 0) {
+        tone(num ? "count" : "go");
+        beep = num;
+      }
+      const put = (el, value) => {
+        if (el.textContent !== value) el.textContent = value;
+      };
+      put(countdown, s.time < 0 ? String(num) : s.time < 0.55 ? "GO!" : "");
+      put(health, me.hp ? "♥".repeat(me.hp) : "Spectating");
+      put(
+        time,
+        Math.floor(remain / 60) + ":" + String(remain % 60).padStart(2, "0"),
+      );
+      put(
+        alive,
+        s.tanks.filter((t) => t.hp && (s.coop ? t.cpu : true)).length +
+          (s.coop ? " CPU" : " left"),
+      );
+      if (s.winner !== null) {
+        end = true;
+        setTimeout(() => {
+          if (!stopped) finish(s);
+        }, 500);
+      }
+    }
+    draw.paint(dt, now);
+    frameID = requestAnimationFrame(tick);
+  }
+  frameID = requestAnimationFrame(tick);
+  return {
+    depart(id) {
+      const t = s.tanks.find((t) => t.id === id);
+      if (t) t.hp = 0;
+    },
+    frame(data) {
+      if (!end) {
+        applyFrame(s, data);
+        draw.effects(data.events);
+      }
+    },
+    stop() {
+      stopped = true;
+      controller.abort();
+      cancelAnimationFrame(frameID);
+    },
+  };
+}
