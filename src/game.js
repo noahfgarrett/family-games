@@ -1,49 +1,67 @@
-export const W = 960,
-  H = 576,
-  S = 64;
+export const COLS = 21,
+  ROWS = 13,
+  S = 64,
+  W = COLS * S,
+  H = ROWS * S;
+// Each segment is [row, first column, last column], inclusive.
+const arena = (name, segments) => {
+  const rows = Array.from({ length: ROWS }, () => Array(COLS).fill("."));
+  for (const [row, a, b] of segments)
+    for (let x = a; x <= b; x++) rows[row][x] = "#";
+  return { name, rows: rows.map((r) => r.join("")) };
+};
 export const maps = [
-  {
-    name: "Block Fort",
-    rows: [
-      "...............",
-      "...##.....##...",
-      ".#.....#.....#.",
-      ".....#...#.....",
-      "..##.#...#.##..",
-      ".....#...#.....",
-      ".#.....#.....#.",
-      "...##.....##...",
-      "...............",
-    ],
-  },
-  {
-    name: "Switchback",
-    rows: [
-      "...............",
-      "..#....#....#..",
-      "..#.##...##.#..",
-      ".......#.......",
-      "....#..#..#....",
-      ".......#.......",
-      "..#.##...##.#..",
-      "..#....#....#..",
-      "...............",
-    ],
-  },
-  {
-    name: "Crossroads",
-    rows: [
-      "...............",
-      ".....#...#.....",
-      "..##.#...#.##..",
-      "...#.......#...",
-      ".......#.......",
-      "...#.......#...",
-      "..##.#...#.##..",
-      ".....#...#.....",
-      "...............",
-    ],
-  },
+  arena("Twin Lanes", [
+    [3, 1, 7],
+    [3, 12, 18],
+    [4, 12, 12],
+    [8, 8, 8],
+    [9, 2, 8],
+    [9, 13, 19],
+  ]),
+  arena("Switchback", [
+    [1, 4, 4],
+    [2, 4, 4],
+    [3, 4, 7],
+    [2, 10, 12],
+    [2, 16, 18],
+    [4, 16, 16],
+    [5, 16, 16],
+    [5, 10, 12],
+    [6, 3, 6],
+    [6, 14, 17],
+    [7, 8, 10],
+    [7, 4, 4],
+    [8, 4, 4],
+    [9, 13, 16],
+    [10, 16, 16],
+    [11, 16, 16],
+    [10, 8, 10],
+    [10, 2, 4],
+  ]),
+  arena("Crossroads", [
+    [2, 2, 6],
+    [3, 6, 6],
+    [4, 6, 6],
+    [2, 14, 18],
+    [3, 14, 14],
+    [4, 14, 14],
+    [2, 10, 10],
+    [3, 10, 10],
+    [6, 1, 3],
+    [6, 17, 19],
+    [5, 9, 11],
+    [6, 9, 11],
+    [7, 9, 11],
+    [8, 6, 6],
+    [9, 6, 6],
+    [10, 2, 6],
+    [8, 14, 14],
+    [9, 14, 14],
+    [10, 14, 18],
+    [9, 10, 10],
+    [10, 10, 10],
+  ]),
 ];
 for (const m of maps) {
   m.blocks = [];
@@ -54,14 +72,14 @@ for (const m of maps) {
   );
 }
 const starts = [
-  [0, 0],
-  [0, 8],
-  [1, 3],
-  [1, 5],
-  [0, 4],
-  [3, 0],
-  [3, 8],
-  [6, 4],
+  [1, 1],
+  [1, 11],
+  [2, 5],
+  [2, 7],
+  [6, 1],
+  [6, 11],
+  [8, 6],
+  [0, 6],
 ];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -83,16 +101,17 @@ function clear(a, b, blocks) {
 }
 // Pick the next tile on a shortest route around the wooden blocks.
 function waypoint(a, b, map) {
-  const cell = (t) => Math.floor(t.x / S) + 15 * Math.floor(t.y / S);
+  const cell = (t) => Math.floor(t.x / S) + COLS * Math.floor(t.y / S);
   const from = cell(a),
     to = cell(b);
   const q = [from],
     prev = new Map([[from, null]]);
   for (const c of q) {
     if (c === to) break;
-    for (const n of [c - 1, c + 1, c - 15, c + 15]) {
-      if (Math.abs((n % 15) - (c % 15)) > 1 && Math.abs(c - n) === 1) continue;
-      if (!prev.has(n) && map.rows[Math.floor(n / 15)]?.[n % 15] === ".") {
+    for (const n of [c - 1, c + 1, c - COLS, c + COLS]) {
+      if (Math.abs((n % COLS) - (c % COLS)) > 1 && Math.abs(c - n) === 1)
+        continue;
+      if (!prev.has(n) && map.rows[Math.floor(n / COLS)]?.[n % COLS] === ".") {
         q.push(n);
         prev.set(n, c);
       }
@@ -101,7 +120,7 @@ function waypoint(a, b, map) {
   if (!prev.has(to) || from === to) return b;
   let c = to;
   while (prev.get(c) !== from) c = prev.get(c);
-  return { x: ((c % 15) + 0.5) * S, y: (Math.floor(c / 15) + 0.5) * S };
+  return { x: ((c % COLS) + 0.5) * S, y: (Math.floor(c / COLS) + 0.5) * S };
 }
 export function createMatch(players, options) {
   const { coop, bots, map } = options;
@@ -120,14 +139,14 @@ export function createMatch(players, options) {
     const a = right ? Math.PI : 0;
     return {
       ...u,
-      x: (right ? 14.5 - col : col + 0.5) * S,
+      x: (right ? COLS - 0.5 - col : col + 0.5) * S,
       y: (row + 0.5) * S,
       hp: 3,
       angle: a,
       body: a,
       team: coop ? +right : i,
       color: u.cpu ? (coop ? 1 : 9 + i - players.length) : u.avatar,
-      cool: 1 + Math.random(),
+      cool: u.cpu ? 1 + Math.random() : 0,
       kills: 0,
     };
   });
@@ -187,7 +206,7 @@ export function step(s, inputs, dt) {
     const speed = ((t.cpu ? 90 : 156) * dt) / Math.max(1, Math.hypot(x, y));
     if (x || y) t.body = Math.atan2(y, x);
     if (cmd.angle != null) t.angle = cmd.angle;
-    else if (x || y) t.angle = t.body;
+
     for (const key of ["x", "y"]) {
       const old = t[key];
       t[key] = clamp(
@@ -204,7 +223,7 @@ export function step(s, inputs, dt) {
     t.cool -= dt;
     if (cmd.fire && t.cool <= 0) {
       t.cool = t.cpu ? 1.1 + Math.random() * 0.65 : 0.39;
-      const v = t.cpu ? 253 : 356;
+      const v = t.cpu ? 285 : 430;
       s.shots.push({
         id: s.next++,
         x: t.x,
@@ -213,27 +232,16 @@ export function step(s, inputs, dt) {
         vy: v * Math.sin(t.angle),
         owner: t.id,
         color: t.color,
-        bounce: 1,
+        bounce: 2,
       });
       s.events.push(["fire", t.x, t.y, t.angle]);
     }
   }
   s.shots = s.shots.filter((b) => {
     const owner = s.tanks.find((t) => t.id === b.owner);
-    for (const key of ["x", "y"]) {
-      const old = b[key],
-        v = "v" + key;
-      b[key] += dt * b[v];
-      if (
-        b[key] < 6 ||
-        b[key] > (key === "x" ? W : H) - 6 ||
-        overlaps(b.x, b.y, 6, blocks)
-      ) {
-        b[key] = old;
-        s.events.push(["ping", b.x, b.y]);
-        if (!b.bounce--) return false;
-        b[v] *= -1;
-      }
+    if (advanceShell(b, blocks, dt)) {
+      s.events.push(["ping", b.x, b.y]);
+      if (b.bounce < 0) return false;
     }
     for (const t of s.tanks) {
       if (!t.hp || t.team === owner.team || dist(t, b) > 27) continue;
@@ -276,4 +284,25 @@ export function applyFrame(s, f) {
     [t.x, t.y, t.angle, t.body, t.hp, t.kills] = f.tanks[i];
   });
   s.shots = f.shots.map(([id, x, y, color]) => ({ id, x, y, color }));
+}
+
+// Handle a corner as one impact even when both axes reflect in the same tick.
+export function advanceShell(b, blocks, dt) {
+  let hit = false;
+  for (const key of ["x", "y"]) {
+    const old = b[key],
+      v = "v" + key;
+    b[key] += b[v] * dt;
+    if (
+      b[key] < 6 ||
+      b[key] > (key === "x" ? W : H) - 6 ||
+      overlaps(b.x, b.y, 6, blocks)
+    ) {
+      b[key] = old;
+      b[v] *= -1;
+      hit = true;
+    }
+  }
+  if (hit) b.bounce--;
+  return hit;
 }

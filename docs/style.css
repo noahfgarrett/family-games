@@ -768,7 +768,7 @@ p {
   overflow: hidden;
   background: linear-gradient(130deg, #151924c9, #162032b3);
   backdrop-filter: blur(16px);
-  --size: min(96vw, calc((100dvh - 145px) * 1.666), 1440px);
+  --size: min(96vw, calc((100dvh - 145px) * 1.78), 1440px);
   gap: 18px;
 }
 .board,
@@ -788,7 +788,7 @@ p {
 canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 5/3;
+  aspect-ratio: 1424/800;
   cursor: crosshair;
   border-radius: inherit;
 }
@@ -896,16 +896,16 @@ canvas {
   font-size: 14px;
 }
 .match.touch {
-  --size: min(73vw, calc((100dvh - 104px) * 1.666), 1400px);
+  --size: min(73vw, calc((100dvh - 104px) * 1.78), 1400px);
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .match {
     gap: 9px;
     padding-bottom: 22px;
-    --size: min(92vw, calc((100dvh - 92px) * 1.666));
+    --size: min(92vw, calc((100dvh - 92px) * 1.78));
   }
   .match.touch {
-    --size: min(70vw, calc((100dvh - 86px) * 1.666));
+    --size: min(70vw, calc((100dvh - 86px) * 1.78));
   }
   .hud button,
   .hud .avatar {
@@ -985,4 +985,16 @@ canvas {
   .actions .btn {
     padding: 6px;
   }
+}
+.board {
+  aspect-ratio: 1424/800;
+  box-shadow:
+    0 6px 0 #583624,
+    0 14px 27px #09070770;
+  background: #76553c;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }

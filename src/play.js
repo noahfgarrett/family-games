@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { W, H, createMatch, step, snapshot, applyFrame } from "./game.js";
+import { createMatch, step, snapshot, applyFrame } from "./game.js";
 import { renderer } from "./render.js";
 import { tone } from "./audio.js";
 
@@ -10,10 +10,10 @@ export function play(screen, room, finish) {
   screen.classList.toggle("touch", touch);
   screen.innerHTML = `<div class="hud"><div class="readout"><img class="avatar" alt="" src="./art/${me.avatar}.webp"><b id="health"></b></div>
  <strong id="time"></strong><div class="readout"><span id="alive"></span><button aria-label="Game menu" data-act="menu">${icon("menu")}</button></div></div>
- <div class="board"><canvas width="1920" height="1152" aria-label="Tabletop Tanks arena"></canvas><strong id="countdown"></strong></div>
+ <div class="board"><canvas aria-label="Tabletop Tanks arena"></canvas><canvas class="overlay" aria-hidden="true"></canvas><strong id="countdown"></strong></div>
  ${touch ? '<div class="controls"><div id="drive"><i></i><b>Move</b></div><div id="aim"><i></i><b>Aim & fire</b></div></div>' : '<div class="hints"><b>WASD</b> Move <b>Mouse</b> Aim & fire <b>Space</b> Fire ahead</div>'}`;
-  const canvas = screen.querySelector("canvas");
-  const draw = renderer(canvas, s, me, room.host);
+  const canvas = screen.querySelector(".board");
+  const draw = renderer(canvas.firstElementChild, s, me, room.host);
   const health = document.querySelector("#health"),
     time = document.querySelector("#time"),
     alive = document.querySelector("#alive"),
@@ -50,10 +50,10 @@ export function play(screen, room, finish) {
   function point(e) {
     if (e.pointerType === "touch") return;
     const rect = canvas.getBoundingClientRect();
-    mouse = {
-      x: ((e.clientX - rect.left) * W) / rect.width,
-      y: ((e.clientY - rect.top) * H) / rect.height,
-    };
+    mouse = draw.point(
+      (e.clientX - rect.left) / rect.width,
+      (e.clientY - rect.top) / rect.height,
+    );
   }
   on(canvas, "pointermove", point);
   on(canvas, "pointerdown", (e) => {
@@ -85,8 +85,9 @@ export function play(screen, room, finish) {
           joystick = { x: x * k, y: y * k };
           return;
         }
-        shoot = true;
-        if (len > 8) target = Math.atan2(y, x);
+        mouse = null;
+        shoot = len > range * 0.82;
+        if (len > 4) target = Math.atan2(y / 0.844, x);
         else {
           const d = (t) => Math.hypot(t.x - me.x, t.y - me.y);
           const nearest = s.tanks
@@ -100,10 +101,13 @@ export function play(screen, room, finish) {
           pointer = e.pointerId;
           el.setPointerCapture(pointer);
           drag(e);
-          if (id === "aim") tap = performance.now() + 125;
         }
       });
       on(el, "pointermove", drag);
+      on(el, "pointerup", (e) => {
+        if (pointer === e.pointerId && id === "aim" && !shoot)
+          tap = performance.now() + 120;
+      });
       on(el, "lostpointercapture", () => {
         pointer = null;
         stick.style.transform = "";
@@ -124,9 +128,7 @@ export function play(screen, room, finish) {
         : me.body
       : mouse
         ? Math.atan2(mouse.y - me.y, mouse.x - me.x)
-        : shoot || now < tap
-          ? target
-          : null;
+        : target;
     return { x, y, angle, fire: space || shoot || now < tap };
   }
   let last = performance.now(),
@@ -188,7 +190,7 @@ export function play(screen, room, finish) {
         }, 500);
       }
     }
-    draw.paint(dt, now);
+    draw.paint(dt);
     frameID = requestAnimationFrame(tick);
   }
   frameID = requestAnimationFrame(tick);
@@ -206,6 +208,7 @@ export function play(screen, room, finish) {
     stop() {
       stopped = true;
       controller.abort();
+      draw.dispose();
       cancelAnimationFrame(frameID);
     },
   };

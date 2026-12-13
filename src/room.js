@@ -28,7 +28,7 @@ const code = () =>
     crypto.getRandomValues(new Uint8Array(6)),
     (v) => characters[v % 32],
   ).join("");
-const peerID = (c) => "family-games-tanks-v1-" + c;
+const peerID = (c) => "family-games-tanks-v2-" + c;
 const send = (c, data) => {
   if (c?.open) c.send(data);
 };

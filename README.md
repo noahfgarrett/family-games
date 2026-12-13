@@ -9,10 +9,14 @@ Family Games is an installable browser game for one to eight people. Its first g
 1. Pick a tank and name. Each browser remembers its profile. Change it with the pencil beside your name.
 2. Use **Copy link** or the share button in the lobby. Guests can also enter the six-character room code. Anyone with the link or code can join while the lobby is open.
 3. The host chooses a mode, arena and CPU count. Use zero CPU tanks in free-for-all for a players-only match.
-4. Move with WASD or arrows. Aim with the pointer and hold to fire, or use Space to shoot in the direction of travel. On a touchscreen use the two sticks. Landscape gives the largest view.
-5. Each tank has three hits. Shots bounce once. Your own shots cannot damage you or your teammates. Elimination puts you in spectator mode. A round ends when one team or player remains, or in a draw after 150 seconds.
+4. Move with WASD or arrows. Aim with the pointer and hold to fire, or use Space to shoot in the direction of travel. On a touchscreen, drive with the left stick and drag the right stick to aim independently. Release to fire or hold at the rim to keep shooting. White dots show the initial path and gold dots show reflections. Landscape gives the largest view.
+5. Each tank can take three hits. Shots bounce twice. Your own shots cannot damage you or your teammates. Elimination puts you in spectator mode. A round ends when one team or player remains, or in a draw after 150 seconds.
 
 Use **Install app** or **Add to Home Screen** in your browser. On iPhone, use Safari’s Share menu. After the service worker caches the game, solo play also works offline.
+
+## The arena
+
+All three 21 × 13 arenas use an angled orthographic camera and real-time Three.js models, lighting and shadows. Devices without WebGL 2 get a simplified Canvas view of the same layout and use the same game rules.
 
 ## Hosting and privacy
 

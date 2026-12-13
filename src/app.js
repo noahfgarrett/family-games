@@ -167,9 +167,9 @@ function help() {
   modal(
     "How to play",
     `<div class="guide"><h3>Invite your crew</h3><p>Copy the lobby link into your group chat. Up to 8 players can join. Keep the host’s game open and on screen.</p>
- <h3>Tabletop Tanks</h3><p>In co-op, take out all CPU tanks together. In free-for-all, be the last tank left. Each tank can take 3 hits. Shots bounce once and can’t hurt you or your teammates. A timeout is a draw.</p>
+ <h3>Tabletop Tanks</h3><p>In co-op, take out all CPU tanks together. In free-for-all, be the last tank left. Each tank can take 3 hits. Shots bounce twice and can’t hurt you or your teammates. A timeout is a draw.</p>
  <h3>Controls</h3><p>Move with WASD or the arrow keys. Aim with the mouse and hold to fire, or use Space to shoot straight ahead.</p>
- <p>On touchscreens, drag the left stick to drive. Drag the right stick to aim and fire, or tap to target the nearest opponent.</p>
+ <p>On touchscreens, drag the left stick to drive. Drag the right stick to aim, then release to shoot. Push it to the rim for continuous fire. Tap to fire at the nearest opponent.</p>
  <h3>Install Family Games</h3><p>Choose Install app or Add to Home Screen in your browser menu. On iPhone, open Safari’s Share menu first.</p></div>` +
       btn("close", "Got it!", "gold"),
   );

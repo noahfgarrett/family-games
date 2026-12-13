@@ -1,24 +1,15 @@
 import { W, H, S, maps } from "./game.js";
 import { tone } from "./audio.js";
-const colors = [
-  "#1466ed",
-  "#ea3626",
-  "#23a754",
-  "#ffbc00",
-  "#9746d5",
-  "#ef7610",
-  "#00b1b8",
-  "#eb5096",
-  "#4b5664",
-  "#be1f24",
-  "#018592",
-  "#875248",
-  "#a1388a",
-  "#66851d",
-  "#ce5426",
-  "#535275",
-  "#4a566b",
-];
+import {
+  scene3D,
+  colors,
+  VWidth,
+  VHeight,
+  projectY,
+  unprojectY,
+  tilt,
+} from "./scene.js";
+import { advanceShell } from "./game.js";
 const wood = new Image();
 wood.src = "./art/maple.webp";
 function rect(c, x, y, w, h, r, fill, stroke, lw = 1) {
@@ -168,16 +159,24 @@ function tank(c, t, x, y) {
   c.restore();
 }
 export function renderer(canvas, s, me, host) {
-  const c = canvas.getContext("2d", { alpha: false });
-  c.scale(2, 2);
-  const base = document.createElement("canvas");
-  base.width = W * 2;
-  base.height = H * 2;
-  backdrop(base, maps[s.map]);
-  if (!wood.complete)
-    wood.addEventListener("load", () => backdrop(base, maps[s.map]), {
-      once: true,
-    });
+  const world = scene3D(canvas, s, me, wood);
+  const overlay = canvas.nextElementSibling;
+  let base;
+  if (!world) {
+    canvas.hidden = true;
+    canvas.style.display = "none";
+    base = document.createElement("canvas");
+    base.width = W * 2;
+    base.height = H * 2;
+    backdrop(base, maps[s.map]);
+  }
+  const c = overlay.getContext("2d");
+  overlay.width = VWidth * 1.5;
+  overlay.height = VHeight * 1.5;
+  c.scale(1.5, 1.5);
+  const toX = (x) => x + 40;
+  const toY = (y) => projectY(y, 25);
+  const point = (u, v) => ({ x: u * VWidth - 40, y: unprojectY(v * VHeight) });
   let bits = [],
     trails = [],
     shots = new Map();
@@ -208,49 +207,19 @@ export function renderer(canvas, s, me, host) {
   }
   function paint(dt) {
     const ease = host ? 1 : 1 - Math.exp(-dt * 32);
-    c.drawImage(base, 0, 0, W, H);
+    c.clearRect(0, 0, VWidth, VHeight);
     trails = trails.filter((b) => (b.life -= dt) > 0);
-    for (const b of trails) {
-      c.save();
-      c.translate(b.x, b.y);
-      c.rotate(b.body);
-      c.globalAlpha = (0.28 * b.life) / 3;
-      for (const j of [-18, 10]) rect(c, -1, j, 4, 9, 1, "#78442c");
-      c.restore();
-    }
     s.tanks.forEach((t, i) => {
       const p = positions[i];
       p.x += (t.x - p.x) * ease;
       p.y += (t.y - p.y) * ease;
       const { x, y } = p;
-      if (!t.hp) {
-        circle(c, x, y, 17, "#5d351737");
-        return;
-      }
+      if (!t.hp) return;
       if (Math.hypot(x - p.tx, y - p.ty) > 8) {
         trails.push({ x, y, body: t.body, life: 3 });
         p.tx = x;
         p.ty = y;
       }
-      if (t === me) {
-        c.save();
-        c.translate(x, y);
-        c.rotate(t.angle);
-        for (let j = 0; j < 4; j++) circle(c, 47 + j * 13, 0, 2.4, "#fff9");
-        c.restore();
-        circle(c, x, y, 29, "#ffffff4a");
-        c.lineWidth = 2.8;
-        c.strokeStyle = "#fff";
-        c.stroke();
-      }
-      c.save();
-      c.translate(x + 3, y + 5);
-      c.rotate(t.body);
-      c.shadowColor = "#3c1907aa";
-      c.shadowBlur = 9;
-      rect(c, -21, -19, 44, 40, 6, "#4725068c");
-      c.restore();
-      tank(c, t, x, y);
     });
     const next = new Map();
     for (const b of s.shots) {
@@ -258,36 +227,116 @@ export function renderer(canvas, s, me, host) {
       const x = prev.x + (b.x - prev.x) * ease,
         y = prev.y + (b.y - prev.y) * ease;
       next.set(b.id, { x, y });
-      circle(c, x + 2, y + 4, 6, "#54230c66");
-      circle(c, x, y, 7, "#192231");
-      circle(c, x, y, 5.7, colors[b.color]);
-      circle(c, x - 1.4, y - 1.8, 2.5, "#ffffea");
+      if (prev !== b) {
+        const tail = prev.tail || [];
+        tail.unshift({ x: prev.x, y: prev.y });
+        if (tail.length > 14) tail.pop();
+        next.get(b.id).tail = tail;
+      }
     }
     shots = next;
+    if (world) world.render(positions, trails, shots);
+    else {
+      c.save();
+      c.translate(40, toY(0));
+      c.scale(1, Math.cos(tilt));
+      c.drawImage(base, 0, 0, W, H);
+      s.tanks.forEach((t, i) => {
+        if (t.hp) tank(c, t, positions[i].x, positions[i].y);
+      });
+      for (const b of s.shots) {
+        circle(c, b.x, b.y, 8, colors[b.color]);
+      }
+      c.restore();
+    }
+    for (const [id, p] of shots) {
+      for (let i = 1; i < (p.tail?.length || 0); i += 2) {
+        const q = p.tail[i];
+        circle(c, toX(q.x), toY(q.y), 5 - i * 0.25, "#ffffff99");
+      }
+    }
+    if (me.hp) {
+      const a = me.angle;
+      const p = positions[s.tanks.indexOf(me)];
+      const guide = {
+        x: p.x,
+        y: p.y,
+        vx: 430 * Math.cos(a),
+        vy: 430 * Math.sin(a),
+        bounce: 2,
+      };
+      let cursor = null;
+      for (let i = 0; i < 56; i++) {
+        advanceShell(guide, maps[s.map].blocks, 1 / 60);
+        if (guide.bounce < 2 && !cursor) cursor = { ...guide };
+        if (guide.bounce < 0) break;
+        if (i > 4 && i % 3 === 0) {
+          circle(
+            c,
+            toX(guide.x),
+            toY(guide.y),
+            guide.bounce === 2 ? 3.8 : 2.9,
+            "#0f244b88",
+          );
+          circle(
+            c,
+            toX(guide.x),
+            toY(guide.y),
+            guide.bounce === 2 ? 2.6 : 1.9,
+            guide.bounce === 2 ? "#fff" : "#ffcd64",
+          );
+        }
+      }
+      const tx = toX((cursor || guide).x),
+        ty = toY((cursor || guide).y);
+      c.strokeStyle = "#143460";
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(tx, ty, 12, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = "white";
+      c.lineWidth = 2;
+      c.stroke();
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.translate(tx, ty);
+        c.rotate((i * Math.PI) / 2);
+        rect(c, 7, -2, 13, 4, 2, "#fff", "#143460", 1.4);
+        c.restore();
+      }
+    }
     for (const p of bits) {
       p.life -= dt;
       p.x += p.dx * dt;
       p.y += p.dy * dt;
       if (p.life <= 0) continue;
-      circle(c, p.x, p.y, (p.size * p.life) / p.max, p.col);
+      circle(c, toX(p.x), toY(p.y), (p.size * p.life) / p.max, p.col);
     }
     bits = bits.filter((p) => p.life > 0);
     s.tanks.forEach((t, i) => {
       if (!t.hp) return;
       const p = positions[i],
         self = t === me;
-      const name = self ? "YOU" : t.cpu ? "CPU" : t.name;
-      c.font = "bold 14px Inter, sans-serif";
-      const width = Math.max(42, Math.min(106, c.measureText(name).width + 14));
-      const x = Math.max(width / 2 + 3, Math.min(W - width / 2 - 3, p.x)),
-        y = p.y < 58 ? p.y + 41 : p.y - 41;
+      if (t.cpu) {
+        const cx = toX(p.x),
+          cy = toY(p.y) + 32;
+        rect(c, cx - 21, cy - 1, 42, 7, 3, "#48372d99");
+        for (let j = 0; j < t.hp; j++)
+          rect(c, cx - 19 + j * 13, cy, 12, 5, 2, "#ff563b");
+        return;
+      }
+      const name = self ? "YOU" : t.name;
+      c.font = "bold 17px Inter, sans-serif";
+      const width = Math.max(56, Math.min(128, c.measureText(name).width + 14));
+      const x = toX(Math.max(width / 2, Math.min(W - width / 2, p.x))),
+        y = toY(p.y) + (p.y < 60 ? 46 : -48);
       c.textAlign = "center";
       rect(
         c,
         x - width / 2,
-        y - 11,
+        y - 13,
         width,
-        22,
+        26,
         7,
         self ? "#0b61d8" : t.cpu ? "#902721" : "#192839",
         self ? "white" : "#fff8",
@@ -307,5 +356,5 @@ export function renderer(canvas, s, me, host) {
         );
     });
   }
-  return { effects, paint };
+  return { effects, paint, point, dispose: () => world?.dispose() };
 }
